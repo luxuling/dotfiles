@@ -13,14 +13,39 @@ ShellRoot {
 	ProjectPicker {}
 	AppLauncher {}
 
-	// NOTE: ALT+W opens the wallpaper page in the notch on the focused screen.
+	function focusedBar() {
+		const name = Hyprland.focusedMonitor?.name
+		const panel = panels.instances.find(panel => panel.modelData.name === name) ?? panels.instances[0]
+		return panel?.bar ?? null
+	}
+
+	// NOTE: the utils binds (ALT+U menu, ALT+C clipboard, ALT+W wallpaper) open in the notch on the focused screen.
+	// ALT+/ and ALT+SHIFT+E open the keybinds and power modals, a second press closes them.
+	IpcHandler {
+		target: "utils"
+
+		function toggle(): void {
+			focusedBar()?.toggleUtils("")
+		}
+
+		function clipboard(): void {
+			focusedBar()?.toggleUtils("clipboard")
+		}
+
+		function help(): void {
+			Modal.kind === "help" ? Modal.close() : Modal.show("help")
+		}
+
+		function power(): void {
+			Modal.kind === "power" ? Modal.close() : Modal.show("power")
+		}
+	}
+
 	IpcHandler {
 		target: "wallpapers"
 
 		function toggle(): void {
-			const name = Hyprland.focusedMonitor?.name
-			const panel = panels.instances.find(panel => panel.modelData.name === name) ?? panels.instances[0]
-			panel?.bar.toggleWallpapers()
+			focusedBar()?.toggleUtils("wallpaper")
 		}
 	}
 

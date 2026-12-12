@@ -19,16 +19,20 @@ Item {
 	readonly property int barHeight: Theme.foldedHeight
 	readonly property int groupGap: open ? 36 : Theme.gap
 	readonly property bool drawerHovered: clockHover.hovered || spectrumHover.hovered || bell.hovered || settingsButton.hovered || agentButton.hovered || memory.hovered || volume.hovered || agentSlotHover.hovered || countdownHover.hovered || drawerHover.hovered || reminderPanel.typing
-	// NOTE: ALT+W opens the wallpaper page without the pointer, so the notch holds the keyboard until it folds.
+	// NOTE: ALT+U, ALT+C and ALT+W open the utils drawer without the pointer, so the notch holds the keyboard until it folds.
 	property bool keyGrab: false
-	readonly property bool wantsKeyboard: drawerOpen && (drawerKind === "reminder" || keyGrab)
+	readonly property bool wantsKeyboard: drawerOpen && (drawerKind === "reminder" || drawerKind === "agents" || keyGrab)
 	readonly property var spotify: Mpris.players.values.find(player => player.identity === "Spotify") ?? null
 	// NOTE: the popup kept for the fold animation, Notifs.popup is already null by then.
 	property var lastPopup: null
 
 	implicitWidth: Math.min(screenBudget, Theme.melt * 2 + Theme.sidePad * 2 + workWrap.width + clockItem.width + meters.width + countdownSlot.width + agentSlot.width + extraSlot.width)
 	// NOTE: innerGap is the space between the bar and the drawer content, added on top of the content height.
-	readonly property int drawerSize: Theme.innerGap + (drawerKind === "popup" ? Math.min(Theme.drawerHeight, popupCard.implicitHeight + Theme.gap) : drawerKind === "agent" ? Math.min(Theme.drawerHeight, agentCard.implicitHeight + Theme.gap) : drawerKind === "alert" ? alertCard.height + Theme.gap : Theme.drawerHeight)
+	readonly property int drawerSize: Theme.innerGap + Math.min(Theme.drawerHeight,
+		drawerKind === "popup" ? popupCard.implicitHeight + Theme.gap
+		: drawerKind === "agent" ? agentList.requestHeight + Theme.gap
+		: drawerKind === "settings" && settings.page === "" ? settings.menuHeight + Theme.gap
+		: Theme.drawerHeight)
 
 	implicitHeight: barHeight + (drawerOpen ? drawerSize : 0)
 
@@ -56,8 +60,8 @@ Item {
 		drawerFold.start()
 	}
 
-	// NOTE: a second ALT+W folds the notch again.
-	function toggleWallpapers() {
+	// NOTE: a second press folds the notch again. page "" is the tile menu.
+	function toggleUtils(page) {
 		if (keyGrab) {
 			closeKeys()
 			return
@@ -67,7 +71,7 @@ Item {
 		collapse.stop()
 		drawerKind = "settings"
 		drawerOpen = true
-		settings.page = "wallpaper"
+		settings.page = page
 		open = true
 		keyGrab = true
 	}
@@ -77,11 +81,6 @@ Item {
 		drawerOpen = false
 		if (!hover.hovered)
 			open = false
-	}
-
-	// NOTE: hovering the cat shows the unseen alert first, otherwise the session list.
-	function agentsDrawer() {
-		return Agents.alert !== null ? "alert" : "agents"
 	}
 
 	// NOTE: only a request that needs an answer opens the notch, alerts stay in the folded bar next to the cat.
@@ -329,7 +328,7 @@ Item {
 
 			readonly property var busy: Agents.sessions.filter(session => session.status === "running" || session.status === "waiting")
 
-			width: !root.open && (busy.length > 0 || Agents.alert !== null) ? agentRow.implicitWidth + 12 : 0
+			width: !root.open && (busy.length > 0 || Agents.unread) ? agentRow.implicitWidth + 12 : 0
 			height: root.barHeight
 			clip: true
 
@@ -367,7 +366,7 @@ Item {
 
 				onHoveredChanged: {
 					if (hovered)
-						root.drawerKind = root.agentsDrawer()
+						root.drawerKind = Agents.current === null ? "agents" : "agent"
 				}
 			}
 		}
@@ -472,7 +471,7 @@ Item {
 
 						onHoveredChanged: {
 							if (hovered)
-								root.drawerKind = root.agentsDrawer()
+								root.drawerKind = Agents.current === null ? "agents" : "agent"
 						}
 					}
 				}
@@ -551,28 +550,13 @@ Item {
 				visible: root.drawerKind === "center"
 			}
 
-			AgentCard {
-				id: agentCard
-
-				width: parent.width
-				visible: root.drawerKind === "agent"
-				request: Agents.current
-			}
-
 			AgentList {
+				id: agentList
+
 				anchors.fill: parent
-				visible: root.drawerKind === "agents"
-			}
-
-			Loader {
-				id: alertCard
-
-				width: parent.width
-				active: root.drawerKind === "alert" && Agents.alert !== null
-
-				sourceComponent: SessionCard {
-					session: Agents.session(Agents.alert.session)
-				}
+				visible: root.drawerKind === "agents" || root.drawerKind === "agent"
+				active: visible && root.drawerOpen
+				request: root.drawerKind === "agent" ? Agents.current : null
 			}
 
 			System {

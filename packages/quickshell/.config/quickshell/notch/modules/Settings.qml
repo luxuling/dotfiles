@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 import ".."
 
-// NOTE: the settings drawer opens on a tile menu, a tile either runs a tool or opens its own page.
+// NOTE: the utils drawer opens on a tile menu, a tile either runs a tool or opens its own page.
 Item {
 	id: root
 
@@ -15,13 +15,52 @@ Item {
 	property string current: ""
 	// NOTE: "" is the tile menu.
 	property string page: ""
-	// NOTE: set while ALT+W holds the keyboard, then the strip takes the keys.
+	// NOTE: set while ALT+U or ALT+W holds the keyboard, then the open page takes the keys.
 	property bool keyboard: false
+	readonly property var tools: [
+		{ name: "clipboard", icon: "clipboard-text" },
+		{ name: "wallpaper", icon: "gallery" },
+		{ name: "picker", icon: "colorfilter" },
+		{ name: "help", icon: "keyboard" },
+		{ name: "power", icon: "power" }
+	]
+	// NOTE: the tile the arrow keys are on.
+	property int cursor: 0
+	// NOTE: the notch folds the drawer down to this on the tile menu.
+	readonly property int menuHeight: 44
 
 	signal close
 
 	function reset() {
 		root.page = ""
+		root.cursor = 0
+	}
+
+	function run(name) {
+		if (name === "clipboard" || name === "wallpaper")
+			root.page = name
+		else if (name === "picker") {
+			Quickshell.execDetached(["hyprpicker", "--a"])
+			root.close()
+		} else
+			root.openModal(name)
+	}
+
+	function focusPage() {
+		if (!root.keyboard)
+			return
+
+		if (root.page === "")
+			menu.forceActiveFocus()
+		else if (root.page === "clipboard")
+			clipboard.focusList()
+		else
+			strip.forceActiveFocus()
+	}
+
+	function openModal(name) {
+		Modal.show(name)
+		root.close()
 	}
 
 	// NOTE: hyprpaper and hyprlock read ~/.config/hypr/wallpaper.jpg, so a pick repoints that link and tells hyprpaper.
@@ -45,12 +84,12 @@ Item {
 	onPageChanged: {
 		if (page === "wallpaper")
 			readCurrent.running = true
+		else if (page === "clipboard")
+			clipboard.refresh()
+		root.focusPage()
 	}
 
-	onKeyboardChanged: {
-		if (keyboard)
-			strip.forceActiveFocus()
-	}
+	onKeyboardChanged: root.focusPage()
 
 	Process {
 		id: readCurrent
@@ -76,73 +115,67 @@ Item {
 		sortCaseSensitive: false
 	}
 
-	component Tile: Card {
-		id: tile
+	Row {
+		id: menu
 
-		required property string icon
-		required property string label
+		anchors.top: parent.top
+		anchors.horizontalCenter: parent.horizontalCenter
+		visible: root.page === ""
+		spacing: 8
 
-		signal clicked
+		Keys.onPressed: event => {
+			if (event.key === Qt.Key_Left || event.key === Qt.Key_H)
+				root.cursor = Math.max(0, root.cursor - 1)
+			else if (event.key === Qt.Key_Right || event.key === Qt.Key_L)
+				root.cursor = Math.min(root.tools.length - 1, root.cursor + 1)
+			else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+				root.run(root.tools[root.cursor].name)
+			else if (event.key === Qt.Key_Escape)
+				root.close()
+			else
+				return
 
-		width: 112
-		height: 76
-		lit: tileArea.containsMouse
-
-		Column {
-			anchors.centerIn: parent
-			spacing: 8
-
-			Icon {
-				anchors.horizontalCenter: parent.horizontalCenter
-				name: tile.icon
-				size: 20
-			}
-
-			BarText {
-				anchors.horizontalCenter: parent.horizontalCenter
-				text: tile.label
-				font.pixelSize: 12
-				color: Theme.soft
-			}
+			event.accepted = true
 		}
 
-		MouseArea {
-			id: tileArea
+		Repeater {
+			model: root.tools
 
-			anchors.fill: parent
-			hoverEnabled: true
-			cursorShape: Qt.PointingHandCursor
-			onClicked: tile.clicked()
+			Tile {
+				required property var modelData
+				required property int index
+
+				width: 44
+				height: 44
+				icon: modelData.icon
+				selected: root.keyboard && root.cursor === index
+				onClicked: root.run(modelData.name)
+			}
 		}
 	}
 
 	ColumnLayout {
 		anchors.fill: parent
-		visible: root.page === ""
+		visible: root.page === "clipboard"
 		spacing: Theme.innerGap
 
-		BarText {
-			leftPadding: 4
-			text: "settings"
-			font.pixelSize: 13
-			color: Theme.muted
+		PageHead {
+			Layout.fillWidth: true
+			onBack: root.reset()
+			title: "clipboard"
+			hint: root.keyboard ? "j/k move  ·  enter copy  ·  backspace back" : "click to copy"
 		}
 
-		Row {
+		Clipboard {
+			id: clipboard
+
+			keyboard: root.keyboard
+			onBack: root.reset()
+			onEscaped: root.close()
+
+			Layout.fillWidth: true
 			Layout.fillHeight: true
-			spacing: 8
-
-			Tile {
-				icon: "image-01"
-				label: "Wallpaper"
-				onClicked: root.page = "wallpaper"
-			}
-
-			Tile {
-				icon: "dropper"
-				label: "Color picker"
-				onClicked: Quickshell.execDetached(["hyprpicker", "--a"])
-			}
+			onPicked: root.close()
 		}
 	}
 
@@ -151,28 +184,11 @@ Item {
 		visible: root.page === "wallpaper"
 		spacing: Theme.innerGap
 
-		RowLayout {
+		PageHead {
 			Layout.fillWidth: true
-			spacing: 4
-
-			NavButton {
-				icon: "chevron-left"
-				onClicked: root.reset()
-			}
-
-			BarText {
-				Layout.fillWidth: true
-				text: "wallpaper"
-				font.pixelSize: 13
-				color: Theme.muted
-			}
-
-			BarText {
-				visible: root.keyboard
-				text: "←/→ move  ·  enter set  ·  esc close"
-				font.pixelSize: 11
-				color: Theme.muted
-			}
+			onBack: root.reset()
+			title: "wallpaper"
+			hint: root.keyboard ? "←/→ move  ·  enter set  ·  backspace back" : ""
 		}
 
 		ListView {
@@ -200,6 +216,8 @@ Item {
 					root.close()
 				} else if (event.key === Qt.Key_Escape)
 					root.close()
+				else if (event.key === Qt.Key_Backspace)
+					root.reset()
 				else
 					return
 

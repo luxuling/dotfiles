@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Prints the newest cliphist entries as "id<TAB>kind<TAB>content" lines for the clipboard page.
+# A text entry carries its preview, an image entry the path of its decoded copy.
+
+command -v cliphist >/dev/null || exit 127
+
+dir="${XDG_RUNTIME_DIR:-/tmp}/notch-clip"
+mkdir -p "$dir"
+
+cliphist list | head -n 50 | while IFS=$'\t' read -r id preview; do
+	if [[ $preview == "[[ binary data"* ]]; then
+		file="$dir/$id"
+		[[ -s $file ]] || cliphist decode "$id" >"$file"
+		printf '%s\timage\t%s\n' "$id" "$file"
+	else
+		printf '%s\ttext\t%s\n' "$id" "$preview"
+	fi
+done

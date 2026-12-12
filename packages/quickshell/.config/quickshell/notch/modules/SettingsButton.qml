@@ -15,10 +15,10 @@ Item {
 
 	Icon {
 		anchors.centerIn: parent
-		name: "settings-01"
+		name: "category"
 	}
 
-	// NOTE: hovering opens the settings drawer, there is nothing to click.
+	// NOTE: hovering opens the utils drawer, there is nothing to click.
 	MouseArea {
 		id: mouse
 

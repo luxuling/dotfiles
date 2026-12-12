@@ -14,30 +14,15 @@ Item {
 
 	implicitHeight: 12
 
-	Rectangle {
+	Segments {
 		anchors.verticalCenter: parent.verticalCenter
 		width: parent.width
-		height: root.active ? 6 : 4
-		radius: height / 2
-		color: Theme.idle
+		height: root.active ? 8 : 6
+		value: root.shown
+		preview: root.active ? area.fraction : -1
 
 		Behavior on height {
 			NumberAnimation { duration: 100 }
-		}
-
-		Rectangle {
-			width: parent.width * area.fraction
-			height: parent.height
-			radius: parent.radius
-			color: Qt.alpha(Theme.ink, 0.15)
-			visible: root.active
-		}
-
-		Rectangle {
-			width: parent.width * root.shown
-			height: parent.height
-			radius: parent.radius
-			color: Theme.ink
 		}
 	}
 

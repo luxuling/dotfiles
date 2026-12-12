@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import ".."
 
-// NOTE: the vendored Untitled UI svgs are stroked white so colorization can tint them to any theme colour.
+// NOTE: the vendored Untitled UI and iconsax svgs are drawn in white so colorization can tint them to any theme colour.
 Image {
 	id: root
 
@@ -12,7 +13,7 @@ Image {
 
 	width: size
 	height: size
-	source: Qt.resolvedUrl(`../icons/${name}.svg`)
+	source: `file://${Quickshell.env("HOME")}/.local/share/dotfiles/icons/${name}.svg`
 	sourceSize.width: size
 	sourceSize.height: size
 	layer.enabled: true

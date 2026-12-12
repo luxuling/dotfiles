@@ -4,16 +4,15 @@ import os
 import socket
 import sys
 
-SOCKET_PATH = os.path.join(os.environ["XDG_RUNTIME_DIR"], "quickshell-agents.sock")
 QUESTION_TOOLS = ("AskUserQuestion", "ask_user_question")
+TOOL_DETAIL_FIELDS = ("command", "description", "file_path", "path", "target_file", "pattern", "url")
 
 
 def is_blocking(event):
     if event["hook_event_name"] == "PermissionRequest":
         return True
 
-    # NOTE: grok ignores hook answers to its questions, so its questions only alert.
-    return event["hook_event_name"] == "PreToolUse" and event.get("tool_name") in (*QUESTION_TOOLS, "ExitPlanMode") and not os.environ.get("GROK_SESSION_ID")
+    return event["hook_event_name"] == "PreToolUse" and event.get("tool_name") in (*QUESTION_TOOLS, "ExitPlanMode")
 
 
 def count_lines(text):
@@ -28,12 +27,36 @@ def diff(tool_input):
     return [sum(count_lines(edit.get("new_string")) for edit in edits), sum(count_lines(edit.get("old_string")) for edit in edits)]
 
 
-def to_message(event):
+def codex_event(event):
+    tool_input = event.get("tool_input")
+    if isinstance(tool_input, dict):
+        event["tool_input"] = {key: value for key, value in tool_input.items() if key in TOOL_DETAIL_FIELDS and isinstance(value, str)}
+    else:
+        event["tool_input"] = {}
+
+    if event["hook_event_name"] == "Interrupt":
+        event["hook_event_name"] = "StopCancelled"
+
+    return event
+
+
+def project_name(cwd):
+    path = cwd
+    while path != os.path.dirname(path):
+        if os.path.exists(os.path.join(path, ".git")):
+            return os.path.basename(path)
+        path = os.path.dirname(path)
+
+    return os.path.basename(cwd.rstrip("/")) or cwd
+
+
+def to_message(event, agent):
     return {
-        "agent": "grok" if os.environ.get("GROK_SESSION_ID") else "claude",
+        "agent": agent,
         "event": event["hook_event_name"],
         "session": event["session_id"],
         "cwd": event["cwd"],
+        "project": project_name(event["cwd"]),
         "pane": os.environ.get("TMUX_PANE", ""),
         "tool": event.get("tool_name", ""),
         "input": event.get("tool_input", {}),
@@ -43,55 +66,43 @@ def to_message(event):
         "last": (event.get("last_assistant_message") or "")[:600],
         "transcript": event.get("transcript_path") or "",
         "diff": diff(event.get("tool_input") or {}),
-        "wait": is_blocking(event),
+        "wait": agent == "claude" and is_blocking(event),
     }
 
 
-def to_output(event, reply):
-    tool_input = event.get("tool_input", {})
-
-    if event["hook_event_name"] == "PermissionRequest":
-        decision = {"behavior": reply["decision"]}
-        if reply["decision"] == "deny":
-            decision["message"] = "Denied from the notch"
-
-        return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}}
-
-    if reply["decision"] == "deny":
-        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Plan rejected from the notch, revise it"}}
-
-    if event["tool_name"] in QUESTION_TOOLS:
-        tool_input = {**tool_input, "answers": reply["answers"]}
-
-    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": tool_input}}
-
-
 def ask_notch(message):
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime_dir:
+        return
+
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-        client.connect(SOCKET_PATH)
+        client.connect(os.path.join(runtime_dir, "quickshell-agents.sock"))
         client.sendall((json.dumps(message) + "\n").encode())
-        if not message["wait"]:
-            return None
-
-        line = client.makefile().readline()
-
-    return json.loads(line) if line else None
+        if message["wait"]:
+            client.makefile().readline()
 
 
-# NOTE: any failure stays silent with no output, so the agent falls back to its own terminal prompt.
 def main():
-    event = json.load(sys.stdin)
-    message = to_message(event)
+    agent = sys.argv[1] if len(sys.argv) > 1 else "claude"
+    if agent == "claude" and os.environ.get("GROK_SESSION_ID"):
+        return
 
+    event = json.load(sys.stdin)
+    if agent == "codex":
+        event = codex_event(event)
+        print("{}")
+
+    # NOTE: a question or plan already got its card on PreToolUse, its permission step is the same prompt again.
+    if event["hook_event_name"] == "PermissionRequest" and event.get("tool_name") in (*QUESTION_TOOLS, "ExitPlanMode"):
+        return
+
+    message = to_message(event, agent)
+
+    # NOTE: the notch only ever replies "terminal", the reply just releases the agent to show its own prompt.
     try:
-        reply = ask_notch(message)
+        ask_notch(message)
     except OSError:
         return
-
-    if reply is None or reply["decision"] == "terminal":
-        return
-
-    print(json.dumps(to_output(event, reply)))
 
 
 if __name__ == "__main__":

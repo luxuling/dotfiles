@@ -9,7 +9,7 @@ Icon {
 	readonly property var moves: ["cat", "cat-eyes", "cat-tail", "cat-ear", "cat-tail"]
 	property string pose: "cat"
 
-	readonly property bool attention: Agents.waiting || Agents.alert !== null
+	readonly property bool attention: Agents.waiting || Agents.unread
 
 	name: root.attention ? "cat-eyes" : root.playing ? root.pose : "cat"
 	size: 16

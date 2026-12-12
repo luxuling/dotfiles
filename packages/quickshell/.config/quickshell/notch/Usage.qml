@@ -4,58 +4,67 @@ import Quickshell
 import Quickshell.Io
 import "time.js" as Time
 
-// NOTE: claude-hud mirrors claude's statusline rate limits to a file, grok only logs its weekly credit fetches.
 Singleton {
 	id: root
 
 	property var claude: null
-	property var grok: null
+	property double now: Date.now()
+	property double lastRefresh: 0
 
 	readonly property int hour: 3600000
 	readonly property int day: 24 * hour
+	readonly property int refreshInterval: 60000
+	readonly property var rows: [
+		...(claude === null || claude.length === 0 ? [] : [{ agent: "claude", name: "Claude", limits: claude }]),
+		...codex.displayRows
+	]
 
-	// NOTE: both sources only update while the agent runs, so a reset that already passed means the limit is back to 0 until the next fetch.
+	// NOTE: the usage file only updates while Claude runs.
 	function roll(used, reset, period) {
 		if (reset === null)
 			return { used, reset }
 
-		let end = new Date(reset).getTime()
+		const end = new Date(reset).getTime()
+		if (!Number.isFinite(end))
+			return { used, reset: null }
+
 		if (end > Date.now())
-			return { used, reset }
+			return { used, reset: end }
 
-		while (end <= Date.now())
-			end += period
-
-		return { used: 0, reset: new Date(end).toISOString() }
-	}
-
-	function percent(value) {
-		return value === null ? null : Math.round(value)
+		const elapsed = Date.now() - end
+		return { used: 0, reset: end + (Math.floor(elapsed / period) + 1) * period }
 	}
 
 	function readClaude(text) {
 		const usage = JSON.parse(text)
-		const session = root.roll(root.percent(usage.five_hour.used_percentage), usage.five_hour.resets_at, 5 * hour)
-		const week = root.roll(root.percent(usage.seven_day.used_percentage), usage.seven_day.resets_at, 7 * day)
-		root.claude = {
-			session: session.used,
-			week: week.used,
-			sessionReset: session.reset,
-			weekReset: week.reset
-		}
+		const windows = [
+			{ label: "5h", window: usage.five_hour, period: 5 * hour },
+			{ label: "7d", window: usage.seven_day, period: 7 * day }
+		]
+		root.claude = windows.filter(entry => Number.isFinite(entry.window?.used_percentage)).map(entry => {
+			const limit = root.roll(Math.round(entry.window.used_percentage), entry.window.resets_at, entry.period)
+			return { label: entry.label, used: limit.used, reset: limit.reset }
+		})
 	}
 
-	function readGrok(line) {
-		const config = JSON.parse(line).ctx.config
-		const week = root.roll(Math.round(config.creditUsagePercent), config.currentPeriod.end, 7 * day)
-		root.grok = {
-			week: week.used,
-			weekReset: week.reset
-		}
+	function resetIn(at) {
+		return Time.span(Math.max(0, Math.ceil((at - root.now) / 60000)))
 	}
 
-	function resetIn(date) {
-		return Time.span(Math.max(0, Math.round((new Date(date) - Date.now()) / 60000)))
+	function refresh() {
+		root.now = Date.now()
+		if (root.now - root.lastRefresh < root.refreshInterval - 5000)
+			return
+
+		root.lastRefresh = root.now
+		codex.running = true
+	}
+
+	UsageProbe {
+		id: codex
+
+		agent: "codex"
+		name: Agents.names[agent]
 	}
 
 	// NOTE: claude-hud replaces the file by rename, which a file watcher loses, so it is re-read on a timer instead.
@@ -67,26 +76,14 @@ Singleton {
 		onLoadFailed: root.claude = null
 	}
 
-	Process {
-		id: grokLog
-
-		command: ["sh", "-c", "tac \"$HOME/.grok/logs/unified.jsonl\" | grep -m1 'billing: fetched credits config'"]
-		stdout: StdioCollector {
-			onStreamFinished: {
-				if (text !== "")
-					root.readGrok(text)
-			}
-		}
-	}
-
 	Timer {
 		running: true
 		triggeredOnStart: true
 		interval: 30000
 		repeat: true
 		onTriggered: {
+			root.now = Date.now()
 			claudeFile.reload()
-			grokLog.running = true
 		}
 	}
 }

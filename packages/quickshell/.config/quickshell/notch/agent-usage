@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+import sys
+
+
+def window_label(minutes):
+    if minutes % 1440 == 0:
+        return f"{minutes // 1440}d"
+    if minutes % 60 == 0:
+        return f"{minutes // 60}h"
+
+    return f"{minutes}m"
+
+
+def codex_rate_limits():
+    with subprocess.Popen(["codex", "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+        try:
+            initialize = {"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "notch", "version": "1"}}}
+            print(json.dumps(initialize), file=server.stdin, flush=True)
+
+            for line in server.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == 1:
+                    if "error" in reply:
+                        raise ValueError("Codex App Server initialization failed")
+
+                    print(json.dumps({"method": "initialized"}), file=server.stdin)
+                    print(json.dumps({"id": 2, "method": "account/rateLimits/read"}), file=server.stdin, flush=True)
+                if reply.get("id") == 2:
+                    return reply["result"]["rateLimits"]
+
+            raise ValueError("Codex did not return rate limits")
+        finally:
+            server.terminate()
+
+
+def codex_usage():
+    rate_limits = codex_rate_limits()
+    limits = []
+    for key in ("primary", "secondary"):
+        window = rate_limits.get(key)
+        if window is None or window["windowDurationMins"] is None:
+            continue
+
+        reset = window["resetsAt"]
+        limits.append({
+            "label": window_label(window["windowDurationMins"]),
+            "used": round(window["usedPercent"]),
+            "reset": reset * 1000 if reset else None,
+        })
+
+    return [{"name": "Codex", "limits": limits}] if limits else []
+
+
+def main():
+    read_usage = {"codex": codex_usage}[sys.argv[1]]
+    try:
+        print(json.dumps(read_usage()))
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        sys.exit("Could not read agent usage")
+
+
+if __name__ == "__main__":
+    main()

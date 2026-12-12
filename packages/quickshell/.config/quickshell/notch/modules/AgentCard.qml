@@ -1,7 +1,7 @@
 import QtQuick
 import ".."
 
-// NOTE: one compact card for a blocking agent request: a permission, a question or a plan to approve.
+// NOTE: a blocking agent request (permission, question or plan) shown in full. It is always answered in the terminal.
 Card {
 	id: root
 
@@ -9,39 +9,7 @@ Card {
 
 	readonly property var message: request === null ? null : request.message
 	readonly property string kind: message === null ? "" : message.event === "PermissionRequest" ? "permission" : message.tool === "ExitPlanMode" ? "plan" : "question"
-	readonly property var question: kind === "question" ? message.input.questions[step] : null
-
-	// NOTE: AskUserQuestion can carry several questions, they are answered one after another before the single reply.
-	property int step: 0
-	property var answers: ({})
-	property var picked: []
-
-	onRequestChanged: {
-		root.step = 0
-		root.answers = {}
-		root.picked = []
-	}
-
-	function answer(label) {
-		if (root.question.multiSelect) {
-			root.picked = root.picked.includes(label) ? root.picked.filter(other => other !== label) : [...root.picked, label]
-			return
-		}
-
-		root.commit(label)
-	}
-
-	function commit(label) {
-		root.answers = Object.assign({}, root.answers, { [root.question.question]: label })
-		root.picked = []
-
-		if (root.step + 1 < root.message.input.questions.length) {
-			root.step += 1
-			return
-		}
-
-		Agents.reply(root.request, { decision: "allow", answers: root.answers })
-	}
+	readonly property var question: kind === "question" ? message.input.questions[0] : null
 
 	function title() {
 		const what = root.kind === "permission" ? root.message.tool : root.kind === "plan" ? "plan" : root.question.header
@@ -94,62 +62,41 @@ Card {
 		anchors.rightMargin: 10
 		spacing: 6
 
-		BarText {
+		Item {
 			width: parent.width
-			text: root.message === null ? "" : root.title()
-			font.pixelSize: 10
-			color: Theme.muted
-		}
+			height: terminal.height
 
-		BarText {
-			width: parent.width
-			text: root.message === null ? "" : root.headline()
-			font.pixelSize: 12
-			color: Theme.ink
-		}
-
-		Flow {
-			width: parent.width
-			spacing: 6
-
-			Repeater {
-				model: root.question !== null ? root.question.options : []
-
-				Pill {
-					required property var modelData
-
-					label: modelData.label
-					active: root.picked.includes(modelData.label)
-					onClicked: root.answer(modelData.label)
-				}
+			BarText {
+				anchors.left: parent.left
+				anchors.right: terminal.left
+				anchors.rightMargin: 8
+				anchors.verticalCenter: parent.verticalCenter
+				text: root.message === null ? "" : root.title()
+				font.pixelSize: 10
+				color: Theme.muted
 			}
 
 			Pill {
-				visible: root.question !== null && root.question.multiSelect === true
-				label: "Send"
-				onClicked: root.commit(root.picked.join(", "))
-			}
+				id: terminal
 
-			Pill {
-				visible: root.kind === "permission" || root.kind === "plan"
-				label: root.kind === "plan" ? "Approve" : "Allow"
-				active: true
-				onClicked: Agents.reply(root.request, { decision: "allow" })
-			}
-
-			Pill {
-				visible: root.kind === "permission" || root.kind === "plan"
-				label: root.kind === "plan" ? "Reject" : "Deny"
-				onClicked: Agents.reply(root.request, { decision: "deny" })
-			}
-
-			Pill {
+				anchors.right: parent.right
 				label: "Terminal"
+				active: true
 				onClicked: {
 					Agents.jump(root.message.pane)
 					Agents.reply(root.request, { decision: "terminal" })
 				}
 			}
+		}
+
+		// NOTE: 6 lines keep the longest request inside the 200px drawer.
+		BarText {
+			width: parent.width
+			text: root.message === null ? "" : root.headline()
+			wrapMode: Text.Wrap
+			maximumLineCount: 6
+			font.pixelSize: 12
+			color: Theme.ink
 		}
 	}
 }
