@@ -12,10 +12,11 @@ Singleton {
 
 	readonly property var list: server.trackedNotifications
 	readonly property int count: server.trackedNotifications.values.length
+	readonly property int popupTimeout: 5000
 
 	function show(notification) {
 		root.popup = notification
-		popupTimer.interval = notification.expireTimeout > 0 ? notification.expireTimeout * 1000 : 5000
+		popupTimer.interval = notification.expireTimeout > 0 ? Math.min(notification.expireTimeout, root.popupTimeout) : root.popupTimeout
 		popupTimer.restart()
 	}
 
@@ -43,7 +44,7 @@ Singleton {
 		return path.replace(/\/+/g, "/")
 	}
 
-	// NOTE: thunar owns FileManager1, so this opens the folder with the file selected.
+	// NOTE: dolphin owns FileManager1, so this opens the folder with the file selected.
 	function showInFolder(path) {
 		Quickshell.execDetached(["dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", `array:string:file://${path}`, "string:"])
 	}

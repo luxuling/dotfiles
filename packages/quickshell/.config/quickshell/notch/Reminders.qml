@@ -48,7 +48,7 @@ Singleton {
 			return
 
 		for (const item of due)
-			Quickshell.execDetached(["notify-send", "-a", "Reminder", "-i", Quickshell.shellPath("icons/hourglass-03.svg"), item.text])
+			Quickshell.execDetached(["notify-send", "-a", "Reminder", "-i", `${Quickshell.env("HOME")}/.local/share/dotfiles/icons/hourglass-03.svg`, item.text])
 
 		root.save(root.items.filter(item => item.at > now))
 	}

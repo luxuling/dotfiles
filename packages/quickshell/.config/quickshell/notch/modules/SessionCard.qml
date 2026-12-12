@@ -1,7 +1,7 @@
 import QtQuick
 import ".."
 
-// NOTE: one agent session: status, prompt, the last few steps and the last reply. Clicking jumps to its pane.
+// NOTE: one agent session on a single line: which agent, what it is doing, in which project. Clicking jumps to its pane.
 Card {
 	id: card
 
@@ -34,158 +34,100 @@ Card {
 		return verbs[Agents.stepKind(session.tool)] ?? "Thinking"
 	}
 
-	function safe(text) {
-		return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-	}
-
-	function plural(count, noun) {
-		return `${count} ${noun}${count === 1 ? "" : "s"}`
-	}
-
-	function stepLabel(step) {
-		const many = step.files.length > 1
-		if (step.kind === "run")
-			return step.count > 1 ? ["Ran", card.plural(step.count, "command")] : ["Ran", step.description.charAt(0).toLowerCase() + step.description.slice(1)]
-		if (step.kind === "edit")
-			return ["Edited", many ? card.plural(step.files.length, "file") : step.files[0] ?? "a file"]
-		if (step.kind === "explore")
-			return ["Explored", many ? card.plural(step.files.length, "file") : step.files[0] ?? "the code"]
-
-		return ["Called", card.plural(step.count, "tool")]
-	}
-
-	function stepText(step) {
-		const [verb, what] = card.stepLabel(step)
-		const added = step.add > 0 ? ` <font color="${Theme.soft}">+${step.add}</font>` : ""
-		const removed = step.del > 0 ? ` <font color="${Theme.muted}">-${step.del}</font>` : ""
-		const diff = step.kind === "edit" ? added + removed : ""
-
-		return `<font color="${Theme.muted}">◈</font> ${verb} ${card.safe(what)}${diff}`
-	}
-
-	height: details.implicitHeight + 18
+	height: 32
 	lit: area.containsMouse
 
 	AgentLogo {
 		id: dot
 
 		anchors.left: parent.left
-		anchors.leftMargin: 12
+		anchors.leftMargin: 10
 		anchors.verticalCenter: parent.verticalCenter
+		// NOTE: the badge hangs 6px under the logo, lifting it 3px centers the pair.
+		anchors.verticalCenterOffset: -3
 		agent: card.session.agent
-		size: 18
+		size: 16
 	}
 
-	// NOTE: the status glyph sits on the logo's corner, so the title and the lines below share one left edge.
+	// NOTE: the status glyph sits on the logo's corner.
 	Rectangle {
 		anchors.horizontalCenter: dot.right
 		anchors.verticalCenter: dot.bottom
-		width: 13
-		height: 13
-		radius: 7
+		width: 12
+		height: 12
+		radius: 6
 		color: Theme.crust
 
 		BarText {
 			anchors.centerIn: parent
 			text: card.glyph(card.session.status)
-			font.pixelSize: 11
+			font.pixelSize: 10
 			color: card.live || card.session.status === "done" ? Theme.bright : Theme.muted
 		}
 	}
 
-	Column {
-		id: details
+	Row {
+		id: line
 
 		anchors.left: dot.right
-		anchors.right: parent.right
-		anchors.leftMargin: 14
-		anchors.rightMargin: 12
+		anchors.right: elapsed.left
+		anchors.leftMargin: 12
+		anchors.rightMargin: 8
 		anchors.verticalCenter: parent.verticalCenter
-		spacing: 3
+		spacing: 8
+		clip: true
 
-		Item {
-			width: parent.width
-			height: 18
+		BarText {
+			id: project
 
-			Row {
-				anchors.left: parent.left
-				anchors.right: corner.left
-				anchors.rightMargin: 8
-				height: parent.height
-				spacing: 6
-				clip: true
+			anchors.verticalCenter: parent.verticalCenter
+			width: Math.min(implicitWidth, line.width * 0.4)
+			text: card.session.project
+			font.pixelSize: 12
+			color: Theme.ink
+		}
 
-				// NOTE: a live status shimmers letter by letter, a settled one sits still.
-				Row {
-					anchors.verticalCenter: parent.verticalCenter
+		// NOTE: a live status shimmers letter by letter, a settled one sits still.
+		Row {
+			id: status
 
-					Repeater {
-						model: `${card.verb(card.session)}${card.session.status === "running" ? "…" : ""}`.split("")
+			anchors.verticalCenter: parent.verticalCenter
 
-						BarText {
-							required property string modelData
-							required property int index
-
-							text: modelData
-							font.pixelSize: 12
-							color: card.live ? Qt.alpha(Theme.ink, 0.4 + 0.6 * Math.max(0, 1 - Math.abs(index - card.tick % (parent.children.length + 6)) / 3)) : Theme.ink
-						}
-					}
-				}
+			Repeater {
+				model: `${card.verb(card.session)}${card.session.status === "running" ? "…" : ""}`.split("")
 
 				BarText {
-					anchors.verticalCenter: parent.verticalCenter
-					visible: card.session.tools > 0
-					text: `·  ${card.plural(card.session.tools, "tool")}`
+					required property string modelData
+					required property int index
+
+					text: modelData
 					font.pixelSize: 11
-					font.weight: Font.Normal
-					color: Theme.muted
+					color: card.live ? Qt.alpha(Theme.soft, 0.4 + 0.6 * Math.max(0, 1 - Math.abs(index - card.tick % (parent.children.length + 6)) / 3)) : Theme.muted
 				}
 			}
-
-			BarText {
-				id: corner
-
-				anchors.right: parent.right
-				anchors.verticalCenter: parent.verticalCenter
-				text: `${card.session.project}  ·  ${Agents.elapsed(card.session.since)}`
-				font.pixelSize: 11
-				color: Theme.muted
-			}
 		}
 
 		BarText {
-			width: parent.width
+			anchors.verticalCenter: parent.verticalCenter
+			width: Math.max(0, line.width - project.width - status.width - 2 * line.spacing)
 			visible: text !== ""
-			text: card.session.prompt !== "" ? `› ${card.session.prompt}` : ""
+			text: card.session.prompt
 			font.pixelSize: 11
 			font.weight: Font.Normal
 			color: Theme.muted
 		}
+	}
 
-		Repeater {
-			model: card.session.steps.slice(-4)
+	BarText {
+		id: elapsed
 
-			BarText {
-				required property var modelData
-
-				width: parent.width
-				text: card.stepText(modelData)
-				textFormat: Text.StyledText
-				font.pixelSize: 11
-				font.weight: Font.Normal
-				color: Qt.alpha(Theme.ink, 0.6)
-			}
-		}
-
-		BarText {
-			width: parent.width
-			visible: text !== ""
-			text: card.session.status !== "running" ? card.session.last : ""
-			font.pixelSize: 11
-			font.weight: Font.Normal
-			color: Theme.muted
-		}
+		anchors.right: parent.right
+		anchors.rightMargin: 10
+		anchors.verticalCenter: parent.verticalCenter
+		text: Agents.elapsed(card.session.since)
+		font.pixelSize: 11
+		font.weight: Font.Normal
+		color: Theme.muted
 	}
 
 	MouseArea {
@@ -194,7 +136,13 @@ Card {
 		anchors.fill: parent
 		hoverEnabled: true
 		cursorShape: Qt.PointingHandCursor
-		onClicked: Agents.jump(card.session.pane)
+		onClicked: {
+			const session = card.session
+			if (session.notice?.unread === true)
+				Agents.markRead(session.id)
+
+			Agents.jump(session.pane)
+		}
 	}
 
 	Timer {

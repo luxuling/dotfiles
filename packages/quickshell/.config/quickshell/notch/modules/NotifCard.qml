@@ -45,7 +45,7 @@ Card {
 	implicitHeight: content.implicitHeight + 12
 	lit: card.containsMouse
 
-	// NOTE: clicking the card reveals a screenshot in thunar, runs the app's default action, or just dismisses when there is none.
+	// NOTE: clicking the card reveals a screenshot in dolphin, runs the app's default action, or just dismisses when there is none.
 	MouseArea {
 		id: card
 

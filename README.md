@@ -22,11 +22,14 @@ Configs live in `packages/`. Each folder is a [GNU Stow](https://www.gnu.org/sof
 | `tmux` | [tmux](https://github.com/tmux/tmux), no plugins |
 | `nvim` | [Neovim](https://neovim.io/) |
 | `wallpapers` | Files in `~/.local/share/wallpapers` |
+| `icons` | Every SVG icon once, in `~/.local/share/dotfiles/icons` (Untitled UI, Iconsax, brand marks). The notch loads them from there, and the Bulk icon theme for Dolphin and KDE apps links to them (inherits WhiteSur-dark) |
 | `scripts` | `coding` (one tmux session per project) and `mf-recording.sh` |
 | `gtk` | Orchis-Grey, retrosmart cursor |
+| `kde` | GrokNight color scheme for Dolphin and other KDE apps, qt6ct palette and fonts, KDE file picker (needs `qt6ct`, `xdg-desktop-portal-kde`) |
 | `helium` | [Helium](https://helium.computer/) browser flags |
 | `git` | Git config and a global ignore |
 | `fastfetch` | [fastfetch](https://github.com/fastfetch-cli/fastfetch) |
+| `feh`, `mpv` | Shrink big images and videos to fit, never enlarge small ones |
 
 The font is [Maple Mono NF CN](https://github.com/subframe7536/maple-font).
 
@@ -37,11 +40,16 @@ The modifier is ALT.
 | Key | Action |
 |---|---|
 | ALT+Return | Ghostty |
-| ALT+E | Thunar |
+| ALT+E | Dolphin |
 | ALT+Q | Close the window |
 | ALT+Space | App launcher |
 | ALT+T | Project picker |
+| ALT+U | Utils menu (clipboard, wallpaper, color picker, keybinds, power) |
+| ALT+C | Clipboard history |
 | ALT+W | Wallpaper picker |
+| ALT+Shift+C | Color picker |
+| ALT+/ | Keybinds |
+| ALT+Shift+E | Power menu (lock, restart, shut down) |
 | ALT+Shift+L | Lock |
 | ALT+Ctrl+R | Screen recording |
 | Print | Region screenshot |
@@ -87,7 +95,7 @@ sh ~/dotfiles/install
 
 - Zsh plugins, cloned to `~/.zsh/zsh-autosuggestions` and `~/.zsh/zsh-syntax-highlighting`
 - Orchis-Grey, and the retrosmart cursor in `~/.local/share/icons`
-- Notch tools: `mpg123`, `pw-play`, `cava`, `hyprpicker`, `hyprshot`, `curl`
+- Notch tools: `mpg123`, `pw-play`, `cava`, `hyprpicker`, `hyprshot`, `cliphist`, `curl`
 - Secrets in `~/.secrets.zsh`, which is git-ignored
 
 ### Wallpapers
@@ -96,7 +104,7 @@ Drop a file in `packages/wallpapers/.local/share/wallpapers/`. It shows up in th
 
 ## Coding agents
 
-The notch shows Claude Code and Grok Build sessions. It handles permission prompts, questions, and plan approval, and it plays a chime when an agent finishes. Both agents call `~/.config/quickshell/notch/agent-hook`. Put this in `~/.claude/settings.json`. Grok reads the same file.
+The notch tracks Claude Code and Codex sessions and plays a chime when an agent finishes. For Claude Code permission prompts, questions, and plan approval, add this to `~/.claude/settings.json`.
 
 ```json
 "hooks": {
@@ -112,21 +120,9 @@ The notch shows Claude Code and Grok Build sessions. It handles permission promp
 }
 ```
 
-Grok reports cancelled and failed turns with its own events, so `~/.grok/hooks/notch.json` adds them:
+The Quickshell package links Codex hooks to `~/.codex/hooks.json`. In Codex, open `/hooks` to review and trust the new hooks. If Codex was already running, restart it to load the configuration.
 
-```json
-{
-  "hooks": {
-    "StopCancelled": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook", "timeout": 5 }] }],
-    "StopFailure": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook", "timeout": 5 }] }]
-  }
-}
-```
-
-The agent list also shows usage limits:
-
-- Claude: claude-hud writes its rate limits once `~/.claude/plugins/claude-hud/config.json` has `{ "display": { "externalUsageWritePath": "~/.cache/claude-usage.json" } }`. Use the absolute path.
-- Grok: weekly credit use comes from the last billing line in `~/.grok/logs/unified.jsonl`.
+The agent list refreshes Codex usage while the drawer is open. It uses the signed-in `codex` command to show quota usage and the next reset. For Claude usage, set `display.externalUsageWritePath` in `~/.claude/plugins/claude-hud/config.json` to the absolute path of `~/.cache/claude-usage.json`.
 
 ## License
 

@@ -16,7 +16,7 @@ hl.monitor({
 local mainMod = "ALT"
 
 local terminal = "ghostty"
-local fileManager = "thunar"
+local fileManager = "dolphin"
 local notch = "qs -c notch"
 local menu = notch .. " ipc call apps toggle"
 local screenshot = "hyprshot -m region -o \"$HOME/Pictures/Screenshots\""
@@ -24,6 +24,11 @@ local lockscreen = "hyprlock"
 local screenRecord = "$HOME/.config/scripts/mf-recording.sh"
 local projectPicker = notch .. " ipc call projects toggle"
 local wallpaperPicker = notch .. " ipc call wallpapers toggle"
+local utils = notch .. " ipc call utils toggle"
+local clipboard = notch .. " ipc call utils clipboard"
+local keybinds = notch .. " ipc call utils help"
+local powerMenu = notch .. " ipc call utils power"
+local colorPicker = "hyprpicker --autocopy"
 
 ----------------------------------------------------------------
 -- AUTOSTART
@@ -32,6 +37,9 @@ local wallpaperPicker = notch .. " ipc call wallpapers toggle"
 hl.on("hyprland.start", function()
 	hl.exec_cmd("hyprpaper")
 	hl.exec_cmd(notch .. " --no-duplicate")
+	-- feeds the notch clipboard page
+	hl.exec_cmd("wl-paste --type text --watch cliphist store")
+	hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)
 
 ----------------------------------------------------------------
@@ -41,6 +49,7 @@ end)
 hl.env("XCURSOR_THEME", "retrosmart-xcursor-mac-ish-white")
 hl.env("XCURSOR_SIZE", "33")
 hl.env("HYPRCURSOR_SIZE", "33")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
 ----------------------------------------------------------------
 -- LOOK AND FEEL
@@ -195,6 +204,11 @@ hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd(lockscreen))
 hl.bind(mainMod .. " + CTRL + R", hl.dsp.exec_cmd(screenRecord))
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(projectPicker))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(wallpaperPicker))
+hl.bind(mainMod .. " + U", hl.dsp.exec_cmd(utils))
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(clipboard))
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd(colorPicker))
+hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(keybinds))
+hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd(powerMenu))
 
 -- Restart utils
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("pkill -x qs; pkill hyprpaper; " .. notch .. " & hyprpaper &"))
@@ -361,17 +375,42 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	name = "thunar-dialog",
-	match = { class = "^thunar$" },
+	name = "dolphin-dialog",
+	match = { class = "^org.kde.dolphin$" },
 	float = true,
 })
 
 hl.window_rule({
-	name = "thunar",
-	match = { class = "^thunar$", title = ".* - Thunar$" },
+	name = "dolphin",
+	match = { class = "^org.kde.dolphin$", title = ".* — Dolphin$" },
 	float = true,
-	size = { "800", "monitor_h - 84" },
-	move = { "monitor_w - 800 - 22", "22" },
+	size = { "800", "monitor_h - 56" },
+	move = { "monitor_w - 800 - 11", "45" },
+})
+
+hl.window_rule({
+	name = "feh",
+	match = { class = "^feh$" },
+	float = true,
+	center = true,
+	-- feh --scale-down (feh package theme) fits big images inside this box
+	max_size = { "monitor_w * 0.7", "monitor_h * 0.7" },
+})
+
+hl.window_rule({
+	name = "mpv",
+	match = { class = "^mpv$" },
+	float = true,
+	center = true,
+})
+
+-- KDE file picker from xdg-desktop-portal-kde
+hl.window_rule({
+	name = "file-picker",
+	match = { class = "^org.freedesktop.impl.portal.desktop.kde$" },
+	float = true,
+	center = true,
+	size = { "monitor_w * 0.6", "monitor_h * 0.7" },
 })
 
 -- Opsi B untuk blur ghostty (kalau tidak mau pakai background-opacity di ghostty):

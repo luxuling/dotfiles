@@ -5,6 +5,8 @@ singleton Notifs 1.0 Notifs.qml
 singleton Reminders 1.0 Reminders.qml
 singleton Agents 1.0 Agents.qml
 singleton Usage 1.0 Usage.qml
+singleton Modal 1.0 Modal.qml
+UsageProbe 1.0 UsageProbe.qml
 ProjectPicker 1.0 ProjectPicker.qml
 Picker 1.0 Picker.qml
 AppLauncher 1.0 AppLauncher.qml

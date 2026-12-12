@@ -4,29 +4,30 @@ import Quickshell
 import Quickshell.Io
 import "time.js" as Time
 
-// NOTE: agent-hook sends one json line per claude/grok hook event here, a blocking event keeps its socket open for the answer.
 Singleton {
 	id: root
 
 	property var sessions: []
 	property var pending: []
-	property var alert: null
 	property double now: Date.now()
 
 	readonly property var current: pending.length > 0 ? pending[0] : null
 	readonly property bool waiting: sessions.some(session => session.status === "waiting")
+	readonly property bool unread: sessions.some(session => session.notice?.unread === true)
+	readonly property var names: ({ claude: "Claude", codex: "Codex" })
+	readonly property var commands: ({ claude: "claude", codex: "codex" })
 
 	signal jumped
 
 	function receive(socket, line) {
 		const message = JSON.parse(line)
-		message.project = message.cwd.split("/").pop()
+		if (!Object.keys(root.names).includes(message.agent))
+			return
+
+		const notice = message.wait ? "" : root.alertText(message)
 
 		root.dropAnswered(message)
-		root.track(message)
-		if (message.event === "UserPromptSubmit" && root.alert !== null && root.alert.session === message.session)
-			root.alert = null
-		root.dropAlert()
+		root.track(message, notice)
 
 		if (message.wait) {
 			root.pending = [...root.pending, { message, socket }]
@@ -34,11 +35,11 @@ Singleton {
 			return
 		}
 
-		if (root.alertText(message) !== "")
-			root.showAlert(message)
+		if (notice !== "")
+			root.chime()
 	}
 
-	function track(message) {
+	function track(message, notice) {
 		// NOTE: a pane runs one agent at a time, so a restarted agent replaces the row its killed session left behind.
 		const others = root.sessions.filter(session => session.id !== message.session && (message.pane === "" || session.pane !== message.pane))
 		if (message.event === "SessionEnd") {
@@ -47,7 +48,7 @@ Singleton {
 		}
 
 		const previous = root.sessions.find(session => session.id === message.session)
-		const status = root.statusFor(message, previous)
+		const status = root.statusFor(message, previous, notice)
 		const newTurn = message.event === "UserPromptSubmit" || previous === undefined
 		root.sessions = [...others, {
 			id: message.session,
@@ -55,6 +56,7 @@ Singleton {
 			project: message.project,
 			pane: message.pane,
 			transcript: message.transcript,
+			notice: notice !== "" ? { text: notice, unread: true } : previous?.notice ?? null,
 			status,
 			tool: message.tool !== "" ? message.tool : newTurn ? "" : previous.tool,
 			activity: message.tool !== "" ? root.activity(message) : newTurn ? "" : previous.activity,
@@ -68,22 +70,17 @@ Singleton {
 
 	function prune(listing) {
 		const running = new Set(listing.trim().split("\n"))
-		root.sessions = root.sessions.filter(session => session.pane === "" || running.has(`${session.pane} ${session.agent}`))
-		root.dropAlert()
+		root.sessions = root.sessions.filter(session => session.pane === "" || running.has(`${session.pane} ${root.commands[session.agent]}`))
 	}
 
-	// NOTE: an alert stays until it is clicked, or its session moves on or goes away.
-	function dropAlert() {
-		if (root.alert !== null && root.session(root.alert.session) === undefined)
-			root.alert = null
+	function markRead(id) {
+		root.sessions = root.sessions.map(session => session.id === id && session.notice?.unread === true
+			? Object.assign({}, session, { notice: { text: session.notice.text, unread: false } })
+			: session)
 	}
 
-	function session(id) {
-		return root.sessions.find(session => session.id === id)
-	}
-
-	function statusFor(message, previous) {
-		if (message.wait || root.alertText(message) !== "" && message.event !== "Stop")
+	function statusFor(message, previous, notice) {
+		if (message.wait || notice !== "" && message.event !== "Stop")
 			return "waiting"
 		if (message.event === "Stop")
 			return "done"
@@ -127,7 +124,7 @@ Singleton {
 
 	// NOTE: claude's own permission prompt already has a card, idle_prompt just repeats Stop a minute later.
 	function alertText(message) {
-		const name = message.agent === "grok" ? "Grok" : "Claude"
+		const name = root.names[message.agent]
 		if (message.event === "Stop")
 			return `${name} finished`
 		if (message.event === "PreToolUse" && root.isQuestion(message.tool))
@@ -138,22 +135,17 @@ Singleton {
 		return message.message !== "" ? `${name}: ${message.message}` : `${name} needs you`
 	}
 
-	function showAlert(message) {
-		root.alert = Object.assign({}, message, { text: root.alertText(message) })
-		root.chime()
-	}
-
 	// NOTE: replies are markdown, the notch shows plain text, so the markup characters are dropped and lines joined.
 	function plain(text) {
 		return text.replace(/[*_`#>]+/g, "").replace(/\s*\n+\s*/g, " ").trim()
 	}
 
 	function stepKind(tool) {
-		if (/^(Bash|run_terminal_cmd)$|shell|terminal/i.test(tool))
+		if (/^(Bash|run_command|run_terminal_cmd|exec_command)$|shell|terminal/i.test(tool))
 			return "run"
-		if (/edit|write|replace|create/i.test(tool))
+		if (/edit|write|replace|create|apply_patch/i.test(tool))
 			return "edit"
-		if (/read|grep|glob|search|list|find|fetch/i.test(tool))
+		if (/read|grep|glob|search|list|find|fetch|view_file/i.test(tool))
 			return "explore"
 
 		return "call"
@@ -218,7 +210,6 @@ Singleton {
 	}
 
 	function jump(pane) {
-		root.alert = null
 		root.jumped()
 		// NOTE: hyprland 0.57 runs hyprctl dispatch as lua, focusing the window also switches to its workspace.
 		Quickshell.execDetached(["sh", "-c", "hyprctl dispatch 'hl.dsp.focus({ window = \"class:com.mitchellh.ghostty\" })'; [ -n \"$1\" ] && tmux switch-client -t \"$1\" \\; select-window -t \"$1\" \\; select-pane -t \"$1\"", "sh", pane])
@@ -259,11 +250,11 @@ Singleton {
 
 	// NOTE: claude fires no hook when a turn is interrupted, it only writes the interrupt into its transcript.
 	Timer {
-		running: root.sessions.some(session => session.status === "running" && session.transcript !== "")
+		running: root.sessions.some(session => session.agent === "claude" && session.status === "running" && session.transcript !== "")
 		interval: 3000
 		repeat: true
 		onTriggered: {
-			const settled = root.sessions.filter(session => session.status === "running" && session.transcript !== "" && Date.now() - session.since > 3000)
+			const settled = root.sessions.filter(session => session.agent === "claude" && session.status === "running" && session.transcript !== "" && Date.now() - session.since > 3000)
 			if (settled.length === 0)
 				return
 

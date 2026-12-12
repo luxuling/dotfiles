@@ -1,0 +1,33 @@
+[Icon Theme]
+Name=Bulk
+Comment=Iconsax Bulk icons over WhiteSur-dark
+Inherits=WhiteSur-dark,breeze-dark,hicolor
+Directories=scalable/places,scalable/mimetypes,scalable/devices,scalable/actions
+
+[scalable/places]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[scalable/mimetypes]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=MimeTypes
+
+[scalable/devices]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Devices
+
+[scalable/actions]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Actions

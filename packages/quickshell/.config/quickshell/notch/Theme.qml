@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-	// NOTE: GrokNight grays only, the notch stays monochrome. The one hue is Claude's logo.
+	// NOTE: GrokNight grays only, the notch stays monochrome. The hues are Claude's logo and a nearly full usage bar.
 	readonly property color crust: "#141414"
 	readonly property color idle: "#363636"
 	readonly property color gutter: "#414141"
@@ -11,6 +11,8 @@ QtObject {
 	readonly property color ink: "#e1e1e1"
 	readonly property color bright: "#ffffff"
 	readonly property color claude: "#d97757"
+	readonly property color meter: "#ffffff"
+	readonly property color danger: "#ef5350"
 
 	readonly property string fontFamily: "Maple Mono NF CN"
 	readonly property int fontSize: 15

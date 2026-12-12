@@ -13,24 +13,15 @@ Item {
 		BarText {
 			anchors.left: parent.left
 			anchors.verticalCenter: parent.verticalCenter
-			text: Notifs.count > 0 ? `Notifications  ${Notifs.count}` : "Notifications"
+			text: `(${Notifs.count})`
 			font.pixelSize: 13
 			color: Theme.ink
 		}
 
-		Row {
+		NavButton {
 			anchors.right: parent.right
-			spacing: 4
-
-			NavButton {
-				icon: Notifs.dnd ? "bell-off-01" : "bell-01"
-				onClicked: Notifs.dnd = !Notifs.dnd
-			}
-
-			NavButton {
-				icon: "trash-01"
-				onClicked: Notifs.clearAll()
-			}
+			icon: "trash-01"
+			onClicked: Notifs.clearAll()
 		}
 	}
 
@@ -52,7 +43,7 @@ Item {
 		anchors.bottom: parent.bottom
 		clip: true
 		spacing: 6
-		model: Notifs.list
+		model: Notifs.list.values.slice().reverse()
 
 		delegate: NotifCard {
 			required property var modelData

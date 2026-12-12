@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook codex", "timeout": 3 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook codex", "timeout": 3 }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook codex", "timeout": 3 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook codex", "timeout": 3 }] }],
+    "Interrupt": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook codex", "timeout": 1 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "~/.config/quickshell/notch/agent-hook codex", "timeout": 1 }] }]
+  }
+}

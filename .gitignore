@@ -6,3 +6,9 @@ secrets.env
 
 # local wallpaper, not part of the shared set
 packages/wallpapers/.local/share/wallpapers/personal.jpg
+
+# crash data Cloudflare WARP drops in its launch folder
+.sentry-native/
+
+# python bytecode from the notch scripts
+__pycache__/

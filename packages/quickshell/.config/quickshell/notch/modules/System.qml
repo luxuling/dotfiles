@@ -5,7 +5,7 @@ import ".."
 import "../time.js" as Time
 
 // NOTE: the stats tmux2k used to show (cpu, cpu-temp, ram, bandwidth, uptime) plus root disk, read in one probe while the drawer is up.
-RowLayout {
+ColumnLayout {
 	id: root
 
 	readonly property int interval: 2000
@@ -22,6 +22,13 @@ RowLayout {
 	property int uptimeSeconds: 0
 
 	property var last: null
+	// NOTE: the last 40 samples (80s) for the graphs, they keep across opens and only grow while the drawer is up.
+	property var cpuHistory: []
+	property var downHistory: []
+	property var upHistory: []
+	readonly property real netPeak: Math.max(65536, ...downHistory, ...upHistory)
+	readonly property real ramFraction: ramUsedKb / ramTotalKb
+	readonly property real diskFraction: diskUsedKb / Math.max(1, diskUsedKb + diskAvailableKb)
 
 	spacing: Theme.innerGap
 
@@ -67,6 +74,9 @@ RowLayout {
 			cpu = 1 - (idle - last.idle) / Math.max(1, total - last.total)
 			downBps = (rx - last.rx) / seconds
 			upBps = (tx - last.tx) / seconds
+			cpuHistory = [...cpuHistory, cpu].slice(-40)
+			downHistory = [...downHistory, downBps].slice(-40)
+			upHistory = [...upHistory, upBps].slice(-40)
 		}
 		last = { at: now, idle, total, rx, tx }
 
@@ -95,100 +105,157 @@ RowLayout {
 		return `${Math.round(bytesPerSecond / 1024)} KB/s`
 	}
 
-	component Tile: Card {
-		id: tile
+	function gib(kb, digits) {
+		return (kb / 1048576).toFixed(digits)
+	}
+
+	// NOTE: a titled card, the header carries the reading and the body a graph or a meter.
+	component Panel: Card {
+		id: panel
 
 		property string label
-		property string value
-		property string detail
 		property string icon
-		// NOTE: a fraction draws a meter ring, -1 shows the bare icon.
-		property real fraction: -1
+		property string value
+		property string note
+		default property alias body: content.data
 
 		Layout.fillWidth: true
 		Layout.fillHeight: true
 		Layout.preferredWidth: 0
 		radius: 12
 
-		Column {
-			anchors.centerIn: parent
-			width: parent.width - 16
-			spacing: 6
+		ColumnLayout {
+			anchors.fill: parent
+			anchors.margins: 12
+			spacing: 8
 
-			CircleMeter {
-				anchors.horizontalCenter: parent.horizontalCenter
-				visible: tile.fraction >= 0
-				fraction: Math.max(0, tile.fraction)
-				icon: tile.icon
+			RowLayout {
+				Layout.fillWidth: true
+				spacing: 6
+
+				Icon {
+					name: panel.icon
+					size: 14
+					color: Theme.muted
+				}
+
+				BarText {
+					Layout.fillWidth: true
+					text: panel.label
+					font.pixelSize: 11
+					color: Theme.muted
+				}
+
+				BarText {
+					visible: panel.note !== ""
+					text: panel.note
+					font.pixelSize: 11
+					color: Theme.muted
+				}
+
+				BarText {
+					text: panel.value
+					font.pixelSize: 13
+					color: Theme.ink
+				}
 			}
 
-			Icon {
-				anchors.horizontalCenter: parent.horizontalCenter
-				visible: tile.fraction < 0
-				name: tile.icon
-			}
+			Item {
+				id: content
 
-			BarText {
-				width: parent.width
-				horizontalAlignment: Text.AlignHCenter
-				text: tile.value
-				font.pixelSize: 15
-				color: Theme.ink
-			}
-
-			BarText {
-				width: parent.width
-				horizontalAlignment: Text.AlignHCenter
-				visible: tile.detail !== ""
-				text: tile.detail
-				font.pixelSize: 11
-				color: Theme.muted
-			}
-
-			BarText {
-				width: parent.width
-				horizontalAlignment: Text.AlignHCenter
-				text: tile.label
-				font.pixelSize: 11
-				color: Theme.muted
+				Layout.fillWidth: true
+				Layout.fillHeight: true
 			}
 		}
 	}
 
-	Tile {
-		label: "cpu"
-		value: `${Math.round(root.cpu * 100)}%`
-		detail: root.temp > 0 ? `${root.temp}°C` : ""
-		icon: "cpu-chip-01"
-		fraction: root.cpu
+	RowLayout {
+		Layout.fillWidth: true
+		Layout.fillHeight: true
+		spacing: Theme.innerGap
+
+		Panel {
+			label: "cpu"
+			icon: "cpu-chip-01"
+			value: `${Math.round(root.cpu * 100)}%`
+			note: root.temp > 0 ? `${root.temp}°C` : ""
+
+			Sparkline {
+				anchors.fill: parent
+				values: root.cpuHistory
+			}
+		}
+
+		Panel {
+			label: "network"
+			icon: "download-01"
+			value: `↓ ${root.rate(root.downBps)}`
+			note: `↑ ${root.rate(root.upBps)}`
+
+			Sparkline {
+				anchors.fill: parent
+				values: root.upHistory
+				max: root.netPeak
+				color: Theme.muted
+			}
+
+			Sparkline {
+				anchors.fill: parent
+				values: root.downHistory
+				max: root.netPeak
+			}
+		}
 	}
 
-	Tile {
-		label: "ram"
-		value: `${(root.ramUsedKb / 1048576).toFixed(1)} GiB`
-		detail: `of ${(root.ramTotalKb / 1048576).toFixed(1)} GiB`
-		icon: "cpu-chip-01"
-		fraction: root.ramUsedKb / root.ramTotalKb
-	}
+	RowLayout {
+		Layout.fillWidth: true
+		Layout.fillHeight: true
+		spacing: Theme.innerGap
 
-	Tile {
-		label: "disk"
-		value: `${(root.diskUsedKb / 1048576).toFixed(0)} GiB`
-		detail: `of ${(root.diskTotalKb / 1048576).toFixed(0)} GiB`
-		icon: "archive"
-		fraction: root.diskUsedKb / Math.max(1, root.diskUsedKb + root.diskAvailableKb)
-	}
+		Panel {
+			label: "ram"
+			icon: "ram"
+			value: `${Math.round(root.ramFraction * 100)}%`
 
-	Tile {
-		label: "network"
-		value: `↓ ${root.rate(root.downBps)}`
-		detail: `↑ ${root.rate(root.upBps)}`
-		icon: "download-01"
-	}
+			StatMeter {
+				fraction: root.ramFraction
+				detail: `${root.gib(root.ramUsedKb, 1)} of ${root.gib(root.ramTotalKb, 1)} GiB`
+			}
+		}
 
-	Tile {
-		label: "uptime"
-		value: Time.span(Math.floor(root.uptimeSeconds / 60))
-		icon: "hourglass-01"
+		Panel {
+			label: "disk"
+			icon: "driver"
+			value: `${Math.round(root.diskFraction * 100)}%`
+
+			StatMeter {
+				fraction: root.diskFraction
+				detail: `${root.gib(root.diskUsedKb, 0)} of ${root.gib(root.diskTotalKb, 0)} GiB`
+			}
+		}
+
+		Panel {
+			label: "uptime"
+			icon: "hourglass-01"
+
+			BarText {
+				anchors.left: parent.left
+				anchors.bottom: parent.bottom
+				text: Time.span(Math.floor(root.uptimeSeconds / 60))
+				font.pixelSize: 18
+				color: Theme.ink
+			}
+
+			BarText {
+				anchors.right: parent.right
+				anchors.bottom: parent.bottom
+				anchors.bottomMargin: 2
+				visible: root.uptimeSeconds > 0
+				text: "since " + Qt.formatTime(new Date(Date.now() - root.uptimeSeconds * 1000), "hh:mm")
+				font.pixelSize: 11
+				font.weight: Font.Normal
+				color: Theme.muted
+			}
+		}
 	}
 }
