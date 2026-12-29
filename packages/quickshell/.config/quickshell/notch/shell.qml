@@ -25,11 +25,11 @@ ShellRoot {
 		target: "utils"
 
 		function toggle(): void {
-			focusedBar()?.toggleUtils("")
+			focusedBar()?.toggleDrawer("settings")
 		}
 
 		function clipboard(): void {
-			focusedBar()?.toggleUtils("clipboard")
+			focusedBar()?.toggleDrawer("settings", "clipboard")
 		}
 
 		function help(): void {
@@ -41,11 +41,24 @@ ShellRoot {
 		}
 	}
 
+	// NOTE: one bind per notch drawer, the same bind again folds it.
+	IpcHandler {
+		target: "drawer"
+
+		function toggle(kind: string): void {
+			const bar = focusedBar()
+			if (bar === null)
+				return
+
+			bar.toggleDrawer(kind === "agents" && Agents.current !== null ? "agent" : kind)
+		}
+	}
+
 	IpcHandler {
 		target: "wallpapers"
 
 		function toggle(): void {
-			focusedBar()?.toggleUtils("wallpaper")
+			focusedBar()?.toggleDrawer("settings", "wallpaper")
 		}
 	}
 

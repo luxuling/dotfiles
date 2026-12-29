@@ -40,6 +40,10 @@ Item {
 		root.clockMinutes = (root.clockMinutes + delta + 1440) % 1440
 	}
 
+	function focusInput() {
+		input.forceActiveFocus()
+	}
+
 	function submit() {
 		if (!Reminders.add(input.text, root.presetMs(Date.now()))) {
 			root.invalid = true

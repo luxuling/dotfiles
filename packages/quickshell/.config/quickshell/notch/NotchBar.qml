@@ -18,7 +18,7 @@ Item {
 	readonly property int screenBudget: Math.max(0, screenWidth - 48)
 	readonly property int barHeight: Theme.foldedHeight
 	readonly property int groupGap: open ? 36 : Theme.gap
-	readonly property bool drawerHovered: clockHover.hovered || spectrumHover.hovered || bell.hovered || settingsButton.hovered || agentButton.hovered || memory.hovered || volume.hovered || agentSlotHover.hovered || countdownHover.hovered || drawerHover.hovered || reminderPanel.typing
+	readonly property bool drawerHovered: clockHover.hovered || spectrumHover.hovered || bell.hovered || settingsButton.hovered || agentButton.hovered || memory.hovered || volume.hovered || agentSlotHover.hovered || countdownHover.hovered || drawerHover.hovered || reminderPanel.typing || settings.dragging
 	// NOTE: ALT+U, ALT+C and ALT+W open the utils drawer without the pointer, so the notch holds the keyboard until it folds.
 	property bool keyGrab: false
 	readonly property bool wantsKeyboard: drawerOpen && (drawerKind === "reminder" || drawerKind === "agents" || keyGrab)
@@ -60,20 +60,25 @@ Item {
 		drawerFold.start()
 	}
 
-	// NOTE: a second press folds the notch again. page "" is the tile menu.
-	function toggleUtils(page) {
-		if (keyGrab) {
+	// NOTE: a key bind opens a drawer and holds the keyboard, the same bind again or esc folds it. page "" is the utils tile menu.
+	function toggleDrawer(kind, page = "") {
+		if (keyGrab && drawerKind === kind && (kind !== "settings" || settings.page === page)) {
 			closeKeys()
 			return
 		}
 
 		drawerFold.stop()
 		collapse.stop()
-		drawerKind = "settings"
+		drawerKind = kind
 		drawerOpen = true
-		settings.page = page
 		open = true
 		keyGrab = true
+		if (kind === "settings")
+			settings.page = page
+		else if (kind === "reminder")
+			reminderPanel.focusInput()
+		else
+			root.forceActiveFocus()
 	}
 
 	function closeKeys() {
@@ -121,8 +126,12 @@ Item {
 	onDrawerKindChanged: {
 		if (drawerKind !== "popup")
 			Notifs.popup = null
-		if (drawerKind !== "settings")
-			keyGrab = false
+		keyGrab = false
+	}
+
+	Keys.onEscapePressed: {
+		if (keyGrab)
+			closeKeys()
 	}
 
 	Connections {
@@ -555,7 +564,6 @@ Item {
 
 				anchors.fill: parent
 				visible: root.drawerKind === "agents" || root.drawerKind === "agent"
-				active: visible && root.drawerOpen
 				request: root.drawerKind === "agent" ? Agents.current : null
 			}
 

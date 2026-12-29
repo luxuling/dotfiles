@@ -28,6 +28,7 @@ Item {
 	property int cursor: 0
 	// NOTE: the notch folds the drawer down to this on the tile menu.
 	readonly property int menuHeight: 44
+	readonly property bool dragging: clipboard.dragging
 
 	signal close
 
@@ -163,7 +164,7 @@ Item {
 			Layout.fillWidth: true
 			onBack: root.reset()
 			title: "clipboard"
-			hint: root.keyboard ? "j/k move  ·  enter copy  ·  backspace back" : "click to copy"
+			hint: root.keyboard ? "hjkl move  ·  enter copy  ·  backspace back" : "click to copy  ·  drag into an app"
 		}
 
 		Clipboard {

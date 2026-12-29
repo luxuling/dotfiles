@@ -11,6 +11,7 @@ zstyle :compinstall filename "$HOME/.zshrc"
 alias vim="nvim"
 alias notes="nvim ~/MINE/notes"
 alias coding="~/.config/scripts/coding"
+alias away="~/.config/scripts/away"
 alias tiktokstreamkey="~/MINE/stream/StreamLabsTikTokStreamKeyGenerator.dist/StreamLabsTikTokStreamKeyGenerator.bin"
 alias ls='exa --icons'
 

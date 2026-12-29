@@ -5,7 +5,8 @@ import socket
 import sys
 
 QUESTION_TOOLS = ("AskUserQuestion", "ask_user_question")
-TOOL_DETAIL_FIELDS = ("command", "description", "file_path", "path", "target_file", "pattern", "url")
+# NOTE: toggled by ~/.config/scripts/away, prompts then go straight to the agent so Remote Control sees them.
+AWAY_FLAG = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "notch-away")
 
 
 def is_blocking(event):
@@ -25,19 +26,6 @@ def diff(tool_input):
 
     edits = tool_input.get("edits") or [tool_input]
     return [sum(count_lines(edit.get("new_string")) for edit in edits), sum(count_lines(edit.get("old_string")) for edit in edits)]
-
-
-def codex_event(event):
-    tool_input = event.get("tool_input")
-    if isinstance(tool_input, dict):
-        event["tool_input"] = {key: value for key, value in tool_input.items() if key in TOOL_DETAIL_FIELDS and isinstance(value, str)}
-    else:
-        event["tool_input"] = {}
-
-    if event["hook_event_name"] == "Interrupt":
-        event["hook_event_name"] = "StopCancelled"
-
-    return event
 
 
 def project_name(cwd):
@@ -66,7 +54,7 @@ def to_message(event, agent):
         "last": (event.get("last_assistant_message") or "")[:600],
         "transcript": event.get("transcript_path") or "",
         "diff": diff(event.get("tool_input") or {}),
-        "wait": agent == "claude" and is_blocking(event),
+        "wait": agent == "claude" and is_blocking(event) and not os.path.exists(AWAY_FLAG),
     }
 
 
@@ -88,9 +76,6 @@ def main():
         return
 
     event = json.load(sys.stdin)
-    if agent == "codex":
-        event = codex_event(event)
-        print("{}")
 
     # NOTE: a question or plan already got its card on PreToolUse, its permission step is the same prompt again.
     if event["hook_event_name"] == "PermissionRequest" and event.get("tool_name") in (*QUESTION_TOOLS, "ExitPlanMode"):

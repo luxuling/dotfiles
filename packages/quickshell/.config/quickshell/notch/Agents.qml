@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import "time.js" as Time
@@ -14,8 +15,10 @@ Singleton {
 	readonly property var current: pending.length > 0 ? pending[0] : null
 	readonly property bool waiting: sessions.some(session => session.status === "waiting")
 	readonly property bool unread: sessions.some(session => session.notice?.unread === true)
-	readonly property var names: ({ claude: "Claude", codex: "Codex" })
-	readonly property var commands: ({ claude: "claude", codex: "codex" })
+	readonly property var names: ({ claude: "Claude" })
+	readonly property var commands: ({ claude: "claude" })
+	// NOTE: agent-hook skips the notch while this flag exists, so prompts reach Remote Control on the phone.
+	readonly property bool away: awayFlag.count > 0
 
 	signal jumped
 
@@ -205,6 +208,10 @@ Singleton {
 		return detail === message.tool ? detail : `${message.tool}  ${detail}`
 	}
 
+	function toggleAway() {
+		Quickshell.execDetached([`${Quickshell.env("HOME")}/.config/scripts/away`])
+	}
+
 	function chime() {
 		Quickshell.execDetached(["mpg123", "-q", "-f", "1638", Quickshell.shellPath("sounds/yippee-tbh.mp3")])
 	}
@@ -285,5 +292,14 @@ Singleton {
 					root.prune(text)
 			}
 		}
+	}
+
+	// NOTE: the keybind and the away alias over ssh flip the flag too, a folder model sees every change.
+	FolderListModel {
+		id: awayFlag
+
+		folder: `file://${Quickshell.env("XDG_RUNTIME_DIR")}`
+		nameFilters: ["notch-away"]
+		showDirs: false
 	}
 }

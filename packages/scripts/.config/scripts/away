@@ -1,0 +1,12 @@
+#!/bin/bash
+# Toggles away mode: agent prompts skip the notch and go to the phone via Remote Control.
+
+flag="${XDG_RUNTIME_DIR:?}/notch-away"
+
+if [ -e "$flag" ]; then
+    rm "$flag"
+    notify-send -a Agents -t 2000 "Back" "Agent prompts show on the notch"
+else
+    touch "$flag"
+    notify-send -a Agents -t 2000 "Away" "Agent prompts go to your phone"
+fi
