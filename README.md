@@ -42,6 +42,8 @@ The modifier is ALT.
 | ALT+Return | Ghostty |
 | ALT+E | Dolphin |
 | ALT+Q | Close the window |
+| ALT+Tab | Jump between floating and tiled windows |
+| ALT+Ctrl+H/J/K/L | Resize the window |
 | ALT+Space | App launcher |
 | ALT+T | Project picker |
 | ALT+U | Utils menu (clipboard, wallpaper, color picker, keybinds, power) |
@@ -50,6 +52,13 @@ The modifier is ALT.
 | ALT+Shift+C | Color picker |
 | ALT+/ | Keybinds |
 | ALT+Shift+E | Power menu (lock, restart, shut down) |
+| ALT+N | Notifications |
+| ALT+A | Coding agents |
+| ALT+D | Calendar and weather |
+| ALT+B | Media player |
+| ALT+R | Reminders |
+| ALT+I | System stats |
+| ALT+O | Sound |
 | ALT+Shift+L | Lock |
 | ALT+Ctrl+R | Screen recording |
 | Print | Region screenshot |
@@ -104,7 +113,7 @@ Drop a file in `packages/wallpapers/.local/share/wallpapers/`. It shows up in th
 
 ## Coding agents
 
-The notch tracks Claude Code and Codex sessions and plays a chime when an agent finishes. For Claude Code permission prompts, questions, and plan approval, add this to `~/.claude/settings.json`.
+The notch tracks Claude Code sessions and plays a chime when an agent finishes. For Claude Code permission prompts, questions, and plan approval, add this to `~/.claude/settings.json`.
 
 ```json
 "hooks": {
@@ -120,9 +129,13 @@ The notch tracks Claude Code and Codex sessions and plays a chime when an agent 
 }
 ```
 
-The Quickshell package links Codex hooks to `~/.codex/hooks.json`. In Codex, open `/hooks` to review and trust the new hooks. If Codex was already running, restart it to load the configuration.
+For Claude usage in the agent list, set `display.externalUsageWritePath` in `~/.claude/plugins/claude-hud/config.json` to the absolute path of `~/.cache/claude-usage.json`.
 
-The agent list refreshes Codex usage while the drawer is open. It uses the signed-in `codex` command to show quota usage and the next reset. For Claude usage, set `display.externalUsageWritePath` in `~/.claude/plugins/claude-hud/config.json` to the absolute path of `~/.cache/claude-usage.json`.
+### From your phone
+
+Run `/remote-control` in a session, or set `"remoteControlAtStartup": true` in `~/.claude/settings.json`, then open the session in the Claude app under Code. The notch holds permission prompts and questions until you answer them on the desktop, so press `Alt Shift A` (or run `away`) before you leave. Prompts then go straight to the session and reach your phone. Toggle it again when you are back.
+
+For a terminal, enable Tailscale SSH once with `sudo tailscale set --ssh`. From Termux on the phone, run `ssh <user>@<host>`, then `coding <project-dir>` to attach the running tmux session.
 
 ## License
 

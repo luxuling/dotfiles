@@ -29,6 +29,7 @@ return {
 				"eslint",
 				"qmlls",
 				"mdx_analyzer",
+				"intelephense",
 			},
 		})
 
@@ -41,6 +42,9 @@ return {
 				"pylint",
 				"eslint_d",
 				"gopls",
+				"pint",
+				"blade-formatter",
+				"tree-sitter-cli",
 			},
 		})
 	end,

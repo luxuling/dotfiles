@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prints the newest cliphist entries as "id<TAB>kind<TAB>content" lines for the clipboard page.
-# A text entry carries its preview, an image entry the path of its decoded copy.
+# Prints the newest cliphist entries as "id<TAB>kind<TAB>content<TAB>file" lines for the clipboard page.
+# content is the text preview or the image path, file is the decoded copy a drag hands to other apps.
 
 command -v cliphist >/dev/null || exit 127
 
@@ -9,10 +9,14 @@ mkdir -p "$dir"
 
 cliphist list | head -n 50 | while IFS=$'\t' read -r id preview; do
 	if [[ $preview == "[[ binary data"* ]]; then
-		file="$dir/$id"
+		# NOTE: the preview reads "[[ binary data 57 KiB png 1557x677 ]]", the extension lets apps take the dropped file.
+		read -r _ _ _ _ _ ext _ <<<"$preview"
+		file="$dir/$id.$ext"
 		[[ -s $file ]] || cliphist decode "$id" >"$file"
-		printf '%s\timage\t%s\n' "$id" "$file"
+		printf '%s\timage\t%s\t%s\n' "$id" "$file" "$file"
 	else
-		printf '%s\ttext\t%s\n' "$id" "$preview"
+		file="$dir/$id.txt"
+		[[ -s $file ]] || cliphist decode "$id" >"$file"
+		printf '%s\ttext\t%s\t%s\n' "$id" "$preview" "$file"
 	fi
 done

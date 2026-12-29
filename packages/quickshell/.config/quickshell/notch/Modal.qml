@@ -132,13 +132,16 @@ Singleton {
 						Layout.preferredHeight: contentHeight
 					}
 
-					Row {
+					// NOTE: the tiles stretch to the header, which is wider than three fixed tiles.
+					RowLayout {
 						visible: root.kind === "power"
+						Layout.fillWidth: true
 						spacing: 10
 
 						Tile {
-							width: 104
-							height: 88
+							Layout.fillWidth: true
+							Layout.preferredWidth: 104
+							Layout.preferredHeight: 88
 							iconSize: 22
 							icon: "lock"
 							label: "Lock"
@@ -146,8 +149,9 @@ Singleton {
 						}
 
 						Tile {
-							width: 104
-							height: 88
+							Layout.fillWidth: true
+							Layout.preferredWidth: 104
+							Layout.preferredHeight: 88
 							iconSize: 22
 							icon: "refresh-circle"
 							label: root.armed === "reboot" ? "Again to restart" : "Restart"
@@ -156,8 +160,9 @@ Singleton {
 						}
 
 						Tile {
-							width: 104
-							height: 88
+							Layout.fillWidth: true
+							Layout.preferredWidth: 104
+							Layout.preferredHeight: 88
 							iconSize: 22
 							icon: "power"
 							label: root.armed === "poweroff" ? "Again to shut down" : "Shut down"

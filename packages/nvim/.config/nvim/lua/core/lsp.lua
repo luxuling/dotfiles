@@ -15,5 +15,6 @@ vim.lsp.enable({
 	"clangd",
 	"biome",
 	"jsonls",
-  "oxlint"
+	"oxlint",
+	"intelephense",
 })

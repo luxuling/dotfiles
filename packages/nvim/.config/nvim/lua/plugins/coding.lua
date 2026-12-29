@@ -30,16 +30,6 @@ return {
 		"mg979/vim-visual-multi",
 	},
 
-	-- Highlight hex colors
-	{
-		"norcalli/nvim-colorizer.lua",
-		lazy = false,
-		config = function()
-			require("colorizer").setup() -- Optional: Configure the plugin
-			vim.cmd("ColorizerToggle")
-		end,
-	},
-
 	-- Create annotations with one keybind, and jump your cursor in the inserted annotation
 	{
 		"danymat/neogen",

@@ -29,6 +29,9 @@ local clipboard = notch .. " ipc call utils clipboard"
 local keybinds = notch .. " ipc call utils help"
 local powerMenu = notch .. " ipc call utils power"
 local colorPicker = "hyprpicker --autocopy"
+local drawer = function(kind)
+	return notch .. " ipc call drawer toggle " .. kind
+end
 
 ----------------------------------------------------------------
 -- AUTOSTART
@@ -209,6 +212,14 @@ hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(clipboard))
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd(colorPicker))
 hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(keybinds))
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd(powerMenu))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(drawer("center")))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(drawer("agents")))
+hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("~/.config/scripts/away"))
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(drawer("clock")))
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(drawer("player")))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(drawer("reminder")))
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(drawer("system")))
+hl.bind(mainMod .. " + O", hl.dsp.exec_cmd(drawer("sound")))
 
 -- Restart utils
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("pkill -x qs; pkill hyprpaper; " .. notch .. " & hyprpaper &"))
@@ -219,6 +230,19 @@ hl.bind(mainMod .. " + K", hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + J", hl.dsp.focus({ direction = "down" }))
 hl.bind(mainMod .. " + H", hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + L", hl.dsp.focus({ direction = "right" }))
+
+-- Jump between the floating and the tiled windows
+hl.bind(mainMod .. " + Tab", function()
+	local window = hl.get_active_window()
+	local floating = window ~= nil and window.floating
+	hl.dispatch(hl.dsp.window.cycle_next(floating and { tiled = true } or { floating = true }))
+end)
+
+-- Resize: mainMod + CTRL + h,j,k,l
+hl.bind(mainMod .. " + CTRL + H", hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + CTRL + L", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + CTRL + K", hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + CTRL + J", hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
 
 -- Workspace 1-10: mainMod + [0-9], pindahkan window dengan mainMod + SHIFT + [0-9]
 for i = 1, 10 do

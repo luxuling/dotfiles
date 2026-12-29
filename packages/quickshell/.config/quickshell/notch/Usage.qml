@@ -9,15 +9,10 @@ Singleton {
 
 	property var claude: null
 	property double now: Date.now()
-	property double lastRefresh: 0
 
 	readonly property int hour: 3600000
 	readonly property int day: 24 * hour
-	readonly property int refreshInterval: 60000
-	readonly property var rows: [
-		...(claude === null || claude.length === 0 ? [] : [{ agent: "claude", name: "Claude", limits: claude }]),
-		...codex.displayRows
-	]
+	readonly property var rows: claude === null || claude.length === 0 ? [] : [{ agent: "claude", name: "Claude", limits: claude }]
 
 	// NOTE: the usage file only updates while Claude runs.
 	function roll(used, reset, period) {
@@ -49,22 +44,6 @@ Singleton {
 
 	function resetIn(at) {
 		return Time.span(Math.max(0, Math.ceil((at - root.now) / 60000)))
-	}
-
-	function refresh() {
-		root.now = Date.now()
-		if (root.now - root.lastRefresh < root.refreshInterval - 5000)
-			return
-
-		root.lastRefresh = root.now
-		codex.running = true
-	}
-
-	UsageProbe {
-		id: codex
-
-		agent: "codex"
-		name: Agents.names[agent]
 	}
 
 	// NOTE: claude-hud replaces the file by rename, which a file watcher loses, so it is re-read on a timer instead.

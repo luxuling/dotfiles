@@ -4,22 +4,26 @@ import ".."
 Item {
 	id: root
 
-	required property bool active
 	property var request: null
-	readonly property real requestHeight: header.height + sessions.anchors.topMargin + (sessions.headerItem?.height ?? 0)
+	readonly property real requestHeight: away.height + sessions.anchors.topMargin + (sessions.headerItem?.height ?? 0)
 
-	Timer {
-		running: root.active
-		triggeredOnStart: true
-		repeat: true
-		interval: Usage.refreshInterval
-		onTriggered: Usage.refresh()
+	Tile {
+		id: away
+
+		anchors.top: parent.top
+		anchors.right: parent.right
+		width: 68
+		height: 68
+		icon: "mobile"
+		label: Agents.away ? "on phone" : "away"
+		selected: Agents.away
+		onClicked: Agents.toggleAway()
 	}
 
 	Grid {
 		id: header
 
-		width: parent.width
+		width: parent.width - away.width - spacing
 		columns: Math.min(4, Math.max(1, Usage.rows.length))
 		spacing: 6
 
@@ -49,7 +53,7 @@ Item {
 	ListView {
 		id: sessions
 
-		anchors.top: header.bottom
+		anchors.top: away.bottom
 		anchors.topMargin: 10
 		anchors.left: parent.left
 		anchors.right: parent.right
