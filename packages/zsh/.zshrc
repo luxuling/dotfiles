@@ -63,3 +63,12 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
+
+# laravel cli completion: `new`, `dev`, and the app's artisan commands (after every compinit)
+_laravel() {
+  (( CURRENT == 2 )) || return
+  local -a cmds=('new:Create a Laravel application' 'dev:Start the development processes')
+  cmds+=(${(f)"$(laravel list --raw --no-ansi 2>/dev/null | sed -E 's/:/\\:/g; s/[[:space:]]+/:/')"})
+  _describe 'command' cmds
+}
+compdef _laravel laravel
