@@ -21,6 +21,8 @@ return {
 				lua = { "stylua" },
 				python = { "isort", "black" },
 				sql = { "sleek" },
+				php = { "pint" },
+				blade = { "blade-formatter" },
 			},
 			formatters = {
 				sleek = {
